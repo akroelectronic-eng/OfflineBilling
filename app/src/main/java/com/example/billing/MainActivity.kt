@@ -30,7 +30,16 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) permLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
 
-        setContent { MaterialTheme { App(vm) } }
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = androidx.compose.ui.graphics.Color(0xFF2364AA),
+                    secondary = androidx.compose.ui.graphics.Color(0xFF4BA3C7),
+                    background = androidx.compose.ui.graphics.Color(0xFFF2F6FC),
+                    surface = androidx.compose.ui.graphics.Color.White
+                )
+            ) { App(vm) }
+        }
     }
 }
 

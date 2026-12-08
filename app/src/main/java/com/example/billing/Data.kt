@@ -8,8 +8,19 @@ import kotlinx.coroutines.flow.Flow
 
 @Entity
 data class Item(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String, val price: Double, val unit: String = "KG")
+
 @Entity
-data class Bill(@PrimaryKey(autoGenerate = true) val id: Long = 0, val time: Long, val total: Double)
+data class Bill(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val time: Long,
+    val total: Double,
+    val cashierName: String = "",
+    val cashierId: String = "",
+    val shopName: String = "My Shop",
+    val shopAddress: String = "",
+    val shopPhone: String = ""
+)
+
 @Entity
 data class BillLine(@PrimaryKey(autoGenerate = true) val id: Long = 0, val billId: Long, val name: String, val qty: Double, val price: Double, val unit: String = "KG")
 
@@ -24,7 +35,7 @@ interface ShopDao {
     @Query("SELECT * FROM BillLine WHERE billId = :billId") suspend fun lines(billId: Long): List<BillLine>
 }
 
-@Database(entities = [Item::class, Bill::class, BillLine::class], version = 2, exportSchema = false)
+@Database(entities = [Item::class, Bill::class, BillLine::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): ShopDao
     companion object {
@@ -35,9 +46,18 @@ abstract class AppDb : RoomDatabase() {
                 db.execSQL("ALTER TABLE BillLine ADD COLUMN unit TEXT NOT NULL DEFAULT 'KG'")
             }
         }
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Bill ADD COLUMN cashierName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Bill ADD COLUMN cashierId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Bill ADD COLUMN shopName TEXT NOT NULL DEFAULT 'My Shop'")
+                db.execSQL("ALTER TABLE Bill ADD COLUMN shopAddress TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Bill ADD COLUMN shopPhone TEXT NOT NULL DEFAULT ''")
+            }
+        }
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "shop.db")
-                .addMigrations(MIGRATION_1_2).build().also { inst = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { inst = it }
         }
     }
 }

@@ -1,20 +1,25 @@
-OFFLINE BILLING - UPDATED SOURCE PROJECT
+AKRO OFFLINE BILLING - Version 1.1
 
-Features:
-- English user interface
-- Offline billing and local Room database
-- Item price setup per KG or Liter
-- For KG items, enter quantity in grams (g) or kilograms (KG)
-- For liquid items, enter quantity in liters
-- Automatic line total calculation
-- Bluetooth 58mm receipt printing and bill history
+ප්‍රධාන පහසුකම්
+- KG, Grams, Liter සහ PCS භාණ්ඩ
+- Offline billing සහ bill history
+- Shop / Boutique නම, ලිපිනය සහ දුරකථන අංකය
+- Cashier name සහ unique cashier ID
+- Print කිරීමට පෙර 58mm receipt preview
+- Bluetooth 58mm ESC/POS printer support
+- Receipt එකේ shop header, cashier details සහ Thank you / Welcome again footer
+- Shop, cashier සහ printer settings phone එකේ save වේ.
 
-Price rules:
-- Set the item price as the price for 1 KG or 1 Liter.
-- Example: price per KG = 1000. Enter 250 and select g; total = 250.00.
-- Example: price per Liter = 500. Enter 0.5; total = 250.00.
+GitHub APK build:
+1. ZIP එක extract කරන්න.
+2. Extract කළ project එකේ ඇතුළත files සහ folders repository main branch එකට upload කරන්න.
+3. Commit changes කරන්න.
+4. Actions > Build Android APK workflow එක Success වන තුරු ඉන්න.
+5. OfflineBilling-APK artifact එක download කර extract කරන්න.
+6. app-debug.apk install කරන්න.
 
-Open this folder in Android Studio and build the APK using Build > Build Bundle(s) / APK(s) > Build APK(s).
-The first build may require internet to download Gradle dependencies. Normal app use does not require internet.
-Existing version 1 databases are upgraded automatically; old items are treated as KG items.
-Pair the Bluetooth printer in Android Bluetooth settings before selecting it in the app.
+වැදගත්:
+- Android Bluetooth settings තුළ 58mm printer එක pair කළ පසු App Settings තුළ Select paired printer කරන්න.
+- Settings තුළ Shop details සහ Cashier name / ID පුරවා Save කරන්න.
+- Billing screen එකේ Preview Bill බලලා Confirm & Print තෝරන්න.
+- පරණ APK එකට වඩා අලුත් CI build එකේ signing certificate වෙනස් නම් update install කිරීම වෙනුවට පැරණි app එක uninstall කර අලුත් එක install කරන්න. Uninstall කළොත් phone එකේ local bill data මැකිය හැක.
