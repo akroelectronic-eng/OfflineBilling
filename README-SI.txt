@@ -1,15 +1,20 @@
-OFFLINE BILLING ANDROID PROJECT
+OFFLINE BILLING - UPDATED SOURCE PROJECT
 
-මෙම project එක Android Studio වලින් විවෘත කරන්න.
+Features:
+- English user interface
+- Offline billing and local Room database
+- Item price setup per KG or Liter
+- For KG items, enter quantity in grams (g) or kilograms (KG)
+- For liquid items, enter quantity in liters
+- Automatic line total calculation
+- Bluetooth 58mm receipt printing and bill history
 
-1. Android Studio ස්ථාපනය කර project folder එක open කරන්න.
-2. Gradle Sync සම්පූර්ණ වනතුරු ඉන්න. පළමු වරට internet අවශ්‍ය විය හැක.
-3. Build > Build Bundle(s) / APK(s) > Build APK(s) තෝරන්න.
-4. APK එක app/build/outputs/apk/debug/app-debug.apk තුළ ලැබේ.
+Price rules:
+- Set the item price as the price for 1 KG or 1 Liter.
+- Example: price per KG = 1000. Enter 250 and select g; total = 250.00.
+- Example: price per Liter = 500. Enter 0.5; total = 250.00.
 
-වැදගත්:
-- App එකේ භාවිතයේදී internet අවශ්‍ය නොවේ.
-- පළමු build එකට Android Gradle Plugin සහ dependencies download කිරීමට internet අවශ්‍ය විය හැක.
-- Bluetooth 58mm printer එක phone Bluetooth settings වලින් මුලින් pair කරන්න.
-- Android 12 හෝ ඊට ඉහළ version එකක Bluetooth permission එක allow කරන්න.
-- මෙය source project එකකි; මෙහි APK එක compile කර නැත.
+Open this folder in Android Studio and build the APK using Build > Build Bundle(s) / APK(s) > Build APK(s).
+The first build may require internet to download Gradle dependencies. Normal app use does not require internet.
+Existing version 1 databases are upgraded automatically; old items are treated as KG items.
+Pair the Bluetooth printer in Android Bluetooth settings before selecting it in the app.

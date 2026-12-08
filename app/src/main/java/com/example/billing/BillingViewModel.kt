@@ -11,9 +11,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class CartLine(val name: String, val price: Double, val qtyText: String = "1") {
+class CartLine(val name: String, val price: Double, val baseUnit: String, val qtyText: String = "1", val qtyUnit: String = if (baseUnit == "KG") "g" else "L") {
     val qty: Double get() = qtyText.toDoubleOrNull() ?: 0.0
-    fun copy(qtyText: String) = CartLine(name, price, qtyText)
+    val amount: Double get() = qty * (if (baseUnit == "KG" && qtyUnit == "g") 0.001 else 1.0) * price
+    fun copy(qtyText: String = this.qtyText, qtyUnit: String = this.qtyUnit) = CartLine(name, price, baseUnit, qtyText, qtyUnit)
 }
 
 class BillingViewModel(app: Application) : AndroidViewModel(app) {
@@ -26,7 +27,7 @@ class BillingViewModel(app: Application) : AndroidViewModel(app) {
     val bills = dao.bills().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val cart = mutableStateListOf<CartLine>()
-    val total: Double get() = cart.sumOf { it.qty * it.price }
+    val total: Double get() = cart.sumOf { it.amount }
 
     var message by mutableStateOf<String?>(null)
     var shopName by mutableStateOf(prefs.getString("shop", "My Shop") ?: "My Shop")
@@ -39,21 +40,22 @@ class BillingViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Cart ----
     fun addToCart(item: Item) {
-        val idx = cart.indexOfFirst { it.name == item.name && it.price == item.price }
+        val idx = cart.indexOfFirst { it.name == item.name && it.price == item.price && it.baseUnit == item.unit }
         if (idx >= 0) {
             val q = cart[idx].qty + 1
             cart[idx] = cart[idx].copy(if (q % 1.0 == 0.0) q.toLong().toString() else q.toString())
-        } else cart.add(CartLine(item.name, item.price))
+        } else cart.add(CartLine(item.name, item.price, item.unit))
     }
-    fun setQty(index: Int, text: String) { cart[index] = cart[index].copy(text) }
+    fun setQty(index: Int, text: String) { cart[index] = cart[index].copy(qtyText = text) }
+    fun setQtyUnit(index: Int, unit: String) { cart[index] = cart[index].copy(qtyUnit = unit) }
     fun removeLine(index: Int) { cart.removeAt(index) }
 
     fun checkout() = viewModelScope.launch {
         val lines = cart.filter { it.qty > 0 }
-        if (lines.isEmpty()) { message = "Bill eka empty"; return@launch }
-        val bill = Bill(time = System.currentTimeMillis(), total = lines.sumOf { it.qty * it.price })
+        if (lines.isEmpty()) { message = "Bill is empty"; return@launch }
+        val bill = Bill(time = System.currentTimeMillis(), total = lines.sumOf { it.amount })
         val id = dao.insertBill(bill)
-        val billLines = lines.map { BillLine(billId = id, name = it.name, qty = it.qty, price = it.price) }
+        val billLines = lines.map { BillLine(billId = id, name = it.name, qty = it.qty, price = it.price, unit = it.qtyUnit) }
         dao.insertLines(billLines)
         cart.clear()
         doPrint(bill.copy(id = id), billLines)
@@ -63,19 +65,19 @@ class BillingViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Printer ----
     private suspend fun doPrint(bill: Bill, lines: List<BillLine>) {
-        val addr = printerAddress ?: run { message = "Settings wala printer ekak select karanna"; return }
-        val bt = printer ?: run { message = "Me phone eke Bluetooth na"; return }
+        val addr = printerAddress ?: run { message = "Select a printer in Settings"; return }
+        val bt = printer ?: run { message = "Bluetooth is not available on this phone"; return }
         try {
             bt.print(addr, Receipt.build(shopName, bill, lines))
-            message = "Print una"
+            message = "Print successful"
         } catch (e: Exception) {
-            message = "Print wenne na: ${e.message}"
+            message = "Print failed: ${e.message}"
         }
     }
 
     fun testPrint() = viewModelScope.launch {
         val b = Bill(id = 0, time = System.currentTimeMillis(), total = 150.0)
-        doPrint(b, listOf(BillLine(billId = 0, name = "Test item", qty = 2.0, price = 75.0)))
+        doPrint(b, listOf(BillLine(billId = 0, name = "Test item", qty = 2.0, price = 75.0, unit = "L")))
     }
 
     @SuppressLint("MissingPermission")

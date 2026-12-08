@@ -40,7 +40,7 @@ private data class Tab(val label: String, val icon: ImageVector)
 private fun App(vm: BillingViewModel) {
     val tabs = listOf(
         Tab("Billing", Icons.Default.ShoppingCart),
-        Tab("Badu", Icons.Default.Edit),
+        Tab("Items", Icons.Default.Edit),
         Tab("History", Icons.Default.DateRange),
         Tab("Settings", Icons.Default.Settings)
     )

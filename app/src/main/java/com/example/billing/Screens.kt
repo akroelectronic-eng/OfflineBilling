@@ -31,7 +31,7 @@ fun BillingScreen(vm: BillingViewModel) {
     Column(Modifier.fillMaxSize().padding(8.dp)) {
         OutlinedTextField(
             value = query, onValueChange = { query = it },
-            label = { Text("Badu search karanna") },
+            label = { Text("Search items") },
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
         if (matches.isNotEmpty()) {
@@ -42,26 +42,35 @@ fun BillingScreen(vm: BillingViewModel) {
                             .clickable { vm.addToCart(item); query = "" }
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
-                    ) { Text(item.name); Text(money(item.price)) }
+                    ) { Text(item.name); Text("${money(item.price)} / ${item.unit}") }
                     HorizontalDivider()
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Bill eka", style = MaterialTheme.typography.titleMedium)
+        Text("Current bill", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.weight(1f)) {
             itemsIndexed(vm.cart) { i, line ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(line.name)
-                        Text("@ ${money(line.price)}", style = MaterialTheme.typography.bodySmall)
+                        Text("Price per ${line.baseUnit}: ${money(line.price)}", style = MaterialTheme.typography.bodySmall)
                     }
-                    OutlinedTextField(
-                        value = line.qtyText, onValueChange = { vm.setQty(i, it) },
-                        singleLine = true, modifier = Modifier.width(80.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
-                    Text(money(line.qty * line.price), Modifier.width(80.dp).padding(start = 8.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        OutlinedTextField(
+                            value = line.qtyText, onValueChange = { vm.setQty(i, it) },
+                            singleLine = true, modifier = Modifier.width(82.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            label = { Text("Qty") }
+                        )
+                        if (line.baseUnit == "KG") {
+                            Row {
+                                TextButton(onClick = { vm.setQtyUnit(i, "g") }) { Text(if (line.qtyUnit == "g") "[g]" else "g") }
+                                TextButton(onClick = { vm.setQtyUnit(i, "KG") }) { Text(if (line.qtyUnit == "KG") "[KG]" else "KG") }
+                            }
+                        } else Text("Liter", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text(money(line.amount), Modifier.width(76.dp).padding(start = 4.dp))
                     IconButton(onClick = { vm.removeLine(i) }) { Icon(Icons.Default.Delete, "Remove") }
                 }
                 HorizontalDivider()
@@ -92,7 +101,7 @@ fun ItemsScreen(vm: BillingViewModel) {
                         .clickable { editing = item; showDialog = true }
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
-                ) { Text(item.name); Text(money(item.price)) }
+                ) { Text(item.name); Text("${money(item.price)} / ${item.unit}") }
                 HorizontalDivider()
             }
         }
@@ -116,23 +125,33 @@ fun ItemsScreen(vm: BillingViewModel) {
 private fun ItemDialog(item: Item?, onDismiss: () -> Unit, onSave: (Item) -> Unit, onDelete: (Item) -> Unit) {
     var name by remember { mutableStateOf(item?.name ?: "") }
     var price by remember { mutableStateOf(item?.price?.toString() ?: "") }
+    var unit by remember { mutableStateOf(item?.unit ?: "KG") }
+    var unitMenu by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (item == null) "Badu ekathu karanna" else "Badu wenas karanna") },
+        title = { Text(if (item == null) "Add item" else "Edit item") },
         text = {
             Column {
-                OutlinedTextField(name, { name = it }, label = { Text("Nama") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text("Item name") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
-                    price, { price = it }, label = { Text("Price") }, singleLine = true,
+                    price, { price = it }, label = { Text("Price per $unit") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
+                Box {
+                    TextButton(onClick = { unitMenu = true }) { Text("Unit: $unit  (tap to change)") }
+                    DropdownMenu(expanded = unitMenu, onDismissRequest = { unitMenu = false }) {
+                        listOf("KG", "Liter").forEach { choice ->
+                            DropdownMenuItem(text = { Text(choice) }, onClick = { unit = choice; unitMenu = false })
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val p = price.toDoubleOrNull()
-                if (name.isNotBlank() && p != null) onSave(Item(item?.id ?: 0, name.trim(), p))
+                if (name.isNotBlank() && p != null) onSave(Item(item?.id ?: 0, name.trim(), p, unit))
             }) { Text("Save") }
         },
         dismissButton = {
@@ -159,7 +178,7 @@ fun HistoryScreen(vm: BillingViewModel) {
 
     Column(Modifier.fillMaxSize().padding(8.dp)) {
         Text(
-            "Ada: bills ${today.size}  |  total ${money(today.sumOf { it.total })}",
+            "Today: ${today.size} bills  |  Total: ${money(today.sumOf { it.total })}",
             style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp)
         )
         HorizontalDivider()
@@ -187,11 +206,11 @@ fun SettingsScreen(vm: BillingViewModel) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = vm.shopName, onValueChange = { vm.updateShopName(it) },
-            label = { Text("Kade nama (bill eke uda)") },
+            label = { Text("Shop name (receipt heading)") },
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
-        Text("Printer: ${vm.printerName ?: "select karala na"}")
-        Button(onClick = { showPicker = true }) { Text("Printer select karanna") }
+        Text("Printer: ${vm.printerName ?: "Not selected"}")
+        Button(onClick = { showPicker = true }) { Text("Select printer") }
         OutlinedButton(onClick = { vm.testPrint() }) { Text("Test print") }
     }
 
@@ -202,7 +221,7 @@ fun SettingsScreen(vm: BillingViewModel) {
             title = { Text("Paired printers") },
             text = {
                 if (devices.isEmpty()) {
-                    Text("Paired printer ekak na. Phone eke Bluetooth settings wala printer eka pair karanna.")
+                    Text("No paired printer found. Pair your printer in Android Bluetooth settings first.")
                 } else {
                     Column {
                         devices.forEach { (name, addr) ->

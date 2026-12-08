@@ -57,7 +57,9 @@ object Receipt {
         t("-".repeat(W) + "\n")
         for (l in lines) {
             t("${l.name}\n")
-            t(twoCol("  ${qty(l.qty)} x ${money(l.price)}", money(l.qty * l.price)))
+            val factor = if (l.unit == "g") 0.001 else 1.0
+            val unitLabel = if (l.unit == "L") "Liter" else l.unit
+            t(twoCol("  ${qty(l.qty)} $unitLabel x ${money(l.price)}", money(l.qty * factor * l.price)))
         }
         t("-".repeat(W) + "\n")
         o.write(BOLD_ON); t(twoCol("TOTAL", money(bill.total))); o.write(BOLD_OFF)
