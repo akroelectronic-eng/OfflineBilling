@@ -104,7 +104,7 @@ class BillingViewModel(app: Application) : AndroidViewModel(app) {
         val addr = printerAddress ?: run { message = "Select a printer in Settings"; return }
         val bt = printer ?: run { message = "Bluetooth is not available on this phone"; return }
         try {
-            bt.print(addr, Receipt.build(bill, lines))
+            bt.print(addr, Receipt.buildImage(bill, lines))
             message = "Print successful"
         } catch (e: Exception) { message = "Print failed: ${e.message}" }
     }

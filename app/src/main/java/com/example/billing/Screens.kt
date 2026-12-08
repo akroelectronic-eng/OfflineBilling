@@ -1,8 +1,11 @@
 package com.example.billing
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -18,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -147,19 +152,16 @@ fun BillingScreen(vm: BillingViewModel) {
 
     val draft = vm.previewDraft
     if (draft != null) {
+        val receiptBitmap = remember(draft) { Receipt.renderBitmap(draft.bill, draft.lines) }
         AlertDialog(
             onDismissRequest = { vm.dismissPreview() },
             title = { Text("Receipt Preview", color = Navy, fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.fillMaxWidth()) {
-                    Text("58 mm POS receipt", color = Blue, style = MaterialTheme.typography.labelMedium)
+                    Text("58 mm image preview - Sinhala supported", color = Blue, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)), shape = RoundedCornerShape(8.dp)) {
-                        Text(
-                            Receipt.previewText(draft.bill, draft.lines),
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            color = Color(0xFF202020), fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace
-                        )
+                    Box(Modifier.fillMaxWidth().heightIn(max = 460.dp).background(Color.White, RoundedCornerShape(8.dp)).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                        Image(bitmap = receiptBitmap.asImageBitmap(), contentDescription = "58 mm receipt preview", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                     }
                 }
             },
@@ -256,12 +258,21 @@ fun HistoryScreen(vm: BillingViewModel) {
         }
     }
     val draft = vm.previewDraft
-    if (draft != null) AlertDialog(
-        onDismissRequest = { vm.dismissPreview() }, title = { Text("Receipt Preview", color = Navy) },
-        text = { Column { Text("58 mm POS receipt", color = Blue); Spacer(Modifier.height(8.dp)); Text(Receipt.previewText(draft.bill, draft.lines), modifier = Modifier.fillMaxWidth().background(Color(0xFFFFFEFA), RoundedCornerShape(8.dp)).padding(12.dp), color = Ink, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace) } },
-        confirmButton = { Button(onClick = { vm.confirmPreviewAndPrint() }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Text("Confirm & Print") } },
-        dismissButton = { TextButton(onClick = { vm.dismissPreview() }) { Text("Close") } }
-    )
+    if (draft != null) {
+        val receiptBitmap = remember(draft) { Receipt.renderBitmap(draft.bill, draft.lines) }
+        AlertDialog(
+            onDismissRequest = { vm.dismissPreview() }, title = { Text("Receipt Preview", color = Navy) },
+            text = { Column(Modifier.fillMaxWidth()) {
+                Text("58 mm image preview - Sinhala supported", color = Blue)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().heightIn(max = 460.dp).background(Color.White, RoundedCornerShape(8.dp)).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                    Image(bitmap = receiptBitmap.asImageBitmap(), contentDescription = "58 mm receipt preview", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                }
+            } },
+            confirmButton = { Button(onClick = { vm.confirmPreviewAndPrint() }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Text("Confirm & Print") } },
+            dismissButton = { TextButton(onClick = { vm.dismissPreview() }) { Text("Close") } }
+        )
+    }
 }
 
 @Composable
