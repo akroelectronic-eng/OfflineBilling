@@ -25,10 +25,11 @@ class BtPrinter(private val adapter: BluetoothAdapter) {
     }
 }
 
-// Receipt is rendered once as a bitmap. The same bitmap is shown in Preview and
-// sent to the 58 mm printer, so Sinhala text keeps the exact Android font rendering.
+// Receipt is rendered once as a bitmap. The exact same bitmap is used by the
+// on-screen preview and the 58 mm ESC/POS image printer. Android's system font
+// fallback is used for Sinhala glyph shaping and rendering.
 object Receipt {
-    private const val WIDTH = 384 // 58 mm, 203 dpi printer raster width
+    private const val WIDTH = 384 // 58 mm printer raster width (printable area)
     private const val MARGIN = 12
     private const val CONTENT = WIDTH - MARGIN * 2
 
@@ -37,7 +38,11 @@ object Receipt {
         val size: Float = 17f,
         val bold: Boolean = false,
         val align: android.graphics.Paint.Align = android.graphics.Paint.Align.LEFT,
-        val gapAfter: Int = 5
+        val gapAfter: Int = 5,
+        val indent: Int = MARGIN,
+        val rightText: String? = null,
+        val rightSize: Float = size,
+        val rightBold: Boolean = bold
     )
 
     private fun money(v: Double) = "%.2f".format(Locale.US, v)
@@ -47,70 +52,130 @@ object Receipt {
         val base = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.BLACK
             textSize = 17f
+            // Android font fallback includes Sinhala on supported Android versions.
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
         }
-        fun wrapped(text: String, size: Float, bold: Boolean, align: android.graphics.Paint.Align = android.graphics.Paint.Align.LEFT, gap: Int = 5): List<DrawLine> {
-            val p = android.graphics.Paint(base).apply {
-                textSize = size
-                typeface = android.graphics.Typeface.create("sans-serif", if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            }
+
+        fun textPaint(size: Float, bold: Boolean) = android.graphics.Paint(base).apply {
+            textSize = size
+            typeface = android.graphics.Typeface.create(
+                "sans-serif",
+                if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+            )
+        }
+
+        fun wrapped(
+            text: String,
+            size: Float,
+            bold: Boolean,
+            align: android.graphics.Paint.Align = android.graphics.Paint.Align.LEFT,
+            gap: Int = 5,
+            indent: Int = MARGIN,
+            maxWidth: Float = (WIDTH - MARGIN - indent).toFloat()
+        ): List<DrawLine> {
+            val paint = textPaint(size, bold)
             val out = mutableListOf<DrawLine>()
             var current = ""
             text.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
                 val candidate = if (current.isEmpty()) word else "$current $word"
-                if (current.isNotEmpty() && p.measureText(candidate) > CONTENT) {
-                    out += DrawLine(current, size, bold, align, 1)
+                if (current.isNotEmpty() && paint.measureText(candidate) > maxWidth) {
+                    out += DrawLine(current, size, bold, gapAfter = 1, indent = indent)
                     current = word
                 } else current = candidate
             }
-            if (current.isNotEmpty()) out += DrawLine(current, size, bold, align, gap)
-            if (out.isEmpty()) out += DrawLine("", size, bold, align, gap)
+            if (current.isNotEmpty()) out += DrawLine(current, size, bold, align, gap, indent)
+            if (out.isEmpty()) out += DrawLine("", size, bold, align, gap, indent)
             return out
         }
+
         val rows = mutableListOf<DrawLine>()
-        rows += wrapped(bill.shopName, 25f, true, android.graphics.Paint.Align.CENTER, 7)
-        if (bill.shopAddress.isNotBlank()) rows += wrapped(bill.shopAddress, 16f, true, android.graphics.Paint.Align.CENTER, 3)
-        if (bill.shopPhone.isNotBlank()) rows += wrapped("Tel: ${bill.shopPhone}", 16f, true, android.graphics.Paint.Align.CENTER, 8)
-        rows += DrawLine("-".repeat(32), 15f, false, gapAfter = 7)
-        rows += DrawLine("Bill #${bill.id.takeIf { it > 0 } ?: "NEW"}", 16f, false, gapAfter = 2)
-        rows += DrawLine(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(java.util.Date(bill.time)), 15f, false, gapAfter = 4)
-        rows += wrapped("Cashier: ${bill.cashierName}", 16f, false, gap = 2)
-        rows += wrapped("Cashier ID: ${bill.cashierId}", 16f, false, gap = 7)
-        rows += DrawLine("-".repeat(32), 15f, false, gapAfter = 7)
-        lines.forEachIndexed { index, line ->
-            rows += wrapped("${index + 1}. ${line.name}", 19f, true, gap = 1)
-            val factor = if (line.unit == "g") 0.001 else 1.0
-            val unitLabel = when (line.unit) { "g" -> "g"; "KG" -> "KG"; "L" -> "Liter"; "PCS" -> "PCS"; else -> line.unit }
-            val detail = "${qty(line.qty)} $unitLabel x Rs.${money(line.price)}/${if (line.unit == "g") "KG" else line.unit}"
-            rows += wrapped(detail, 15f, false, gap = 1)
-            rows += wrapped("Amount: Rs. ${money(line.qty * factor * line.price)}", 16f, true, gap = 7)
+
+        // Shop identity: centered and bold at the top of the receipt.
+        rows += wrapped(bill.shopName, 25f, true, android.graphics.Paint.Align.CENTER, 4)
+        if (bill.shopAddress.isNotBlank()) {
+            rows += wrapped(bill.shopAddress, 16f, true, android.graphics.Paint.Align.CENTER, 2)
         }
-        rows += DrawLine("-".repeat(32), 15f, false, gapAfter = 8)
-        rows += DrawLine("TOTAL", 24f, true, gapAfter = 1)
-        rows += DrawLine("Rs. ${money(bill.total)}", 27f, true, gapAfter = 12)
+        if (bill.shopPhone.isNotBlank()) {
+            rows += wrapped("Tel: ${bill.shopPhone}", 16f, true, android.graphics.Paint.Align.CENTER, 7)
+        }
+        rows += DrawLine("-".repeat(32), 14f, false, gapAfter = 6)
+
+        // Bill and cashier details remain left aligned and visible on the receipt.
+        rows += DrawLine("Bill #${bill.id.takeIf { it > 0 } ?: "NEW"}", 16f, false, gapAfter = 2)
+        rows += DrawLine(
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(java.util.Date(bill.time)),
+            15f, false, gapAfter = 2
+        )
+        rows += wrapped("Cashier: ${bill.cashierName}", 16f, false, gap = 2)
+        rows += wrapped("Cashier ID: ${bill.cashierId}", 16f, false, gap = 6)
+        rows += DrawLine("-".repeat(32), 14f, false, gapAfter = 7)
+
+        // Product name on the left, line amount on the same row at the right.
+        // Unit calculation sits below, slightly indented from the item name.
+        lines.forEachIndexed { index, line ->
+            val factor = if (line.unit == "g") 0.001 else 1.0
+            val lineAmount = "Rs. ${money(line.qty * factor * line.price)}"
+            val amountPaint = textPaint(16f, true)
+            val nameWidth = (CONTENT - amountPaint.measureText(lineAmount) - 12f).coerceAtLeast(130f)
+            val nameRows = wrapped(
+                "${index + 1}. ${line.name}", 19f, true,
+                gap = 1, indent = MARGIN, maxWidth = nameWidth
+            )
+            if (nameRows.isNotEmpty()) {
+                val first = nameRows.first()
+                rows += first.copy(rightText = lineAmount, rightSize = 16f, rightBold = true)
+                rows += nameRows.drop(1)
+            }
+
+            val unitLabel = when (line.unit) {
+                "g" -> "g"
+                "KG" -> "KG"
+                "L" -> "Liter"
+                "PCS" -> "PCS"
+                else -> line.unit
+            }
+            val calculation = "${qty(line.qty)} $unitLabel x Rs.${money(line.price)}/${if (line.unit == "g") "KG" else line.unit}"
+            rows += wrapped(calculation, 14f, false, gap = 7, indent = 46)
+        }
+
+        rows += DrawLine("-".repeat(32), 14f, false, gapAfter = 8)
+        // TOTAL label and amount are deliberately on ONE shared row.
+        rows += DrawLine(
+            "TOTAL", 20f, true,
+            gapAfter = 10,
+            indent = MARGIN,
+            rightText = "Rs. ${money(bill.total)}",
+            rightSize = 23f,
+            rightBold = true
+        )
+        rows += DrawLine("-".repeat(32), 14f, false, gapAfter = 9)
         rows += wrapped("Thank you!", 19f, true, android.graphics.Paint.Align.CENTER, 2)
         rows += wrapped("Welcome again!", 19f, true, android.graphics.Paint.Align.CENTER, 10)
 
         var height = 18
-        rows.forEach { row -> height += (row.size * 1.38f).toInt() + row.gapAfter }
-        height += 16
+        rows.forEach { row -> height += (row.size * 1.42f).toInt() + row.gapAfter }
+        height += 14
+
         val bitmap = android.graphics.Bitmap.createBitmap(WIDTH, height, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.WHITE)
         var y = 12f
         rows.forEach { row ->
-            val paint = android.graphics.Paint(base).apply {
-                textSize = row.size
-                typeface = android.graphics.Typeface.create("sans-serif", if (row.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                textAlign = row.align
-            }
+            val paint = textPaint(row.size, row.bold).apply { textAlign = row.align }
             y += row.size
             val x = when (row.align) {
                 android.graphics.Paint.Align.CENTER -> WIDTH / 2f
                 android.graphics.Paint.Align.RIGHT -> (WIDTH - MARGIN).toFloat()
-                else -> MARGIN.toFloat()
+                else -> row.indent.toFloat()
             }
             canvas.drawText(row.text, x, y, paint)
+
+            row.rightText?.let { right ->
+                val rightPaint = textPaint(row.rightSize, row.rightBold).apply {
+                    textAlign = android.graphics.Paint.Align.RIGHT
+                }
+                canvas.drawText(right, (WIDTH - MARGIN).toFloat(), y, rightPaint)
+            }
             y += row.gapAfter
         }
         return bitmap

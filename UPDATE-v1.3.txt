@@ -1,0 +1,15 @@
+OfflineBilling v1.3 - Receipt layout update
+
+Changes:
+- Receipt preview and Bluetooth printing continue to use the same 384px bitmap.
+- Product names are left aligned and bold.
+- Each item amount is right aligned on the same row as its item name.
+- Unit calculation is shown below the item name with a moderate left indent.
+- Cashier name and cashier ID are included in the bill details.
+- TOTAL and the total amount are placed on the same row, left and right aligned.
+- Shop header and thank-you footer remain centered.
+- Android system Sinhala font fallback is used when drawing receipt text.
+- App version updated to 1.3 (versionCode 4).
+
+Build:
+GitHub Actions builds app-debug.apk after the updated source is committed to main.
